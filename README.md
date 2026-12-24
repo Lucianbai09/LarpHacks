@@ -69,7 +69,7 @@ Registering takes a username, an email and a password, and each email can only h
 
 **Without email set up,** accounts still work, but no links get sent, so nobody can confirm an email or reset a password. The error shows in VS Code's Debug Console.
 
-**To send real email for free,** use a small Google Apps Script that sends from a Gmail account. It handles 100 emails a day, needs no card or domain, and works on Render, whose free plan blocks SMTP. Recipients see that Gmail address as the sender, so you may want a team one.
+**To send real email for free,** use a small Google Apps Script that sends from a Gmail account. It handles 100 emails a day, needs no card or domain, and works on hosts that block SMTP, such as Render's free plan. Recipients see that Gmail address as the sender, so you may want a team one.
 
 1. Signed in to that Gmail account, go to [script.google.com](https://script.google.com) and create a new project.
 2. Replace everything in the editor with this, then save:
@@ -98,7 +98,7 @@ If emails don't arrive, check spam, then look for an error in VS Code's Debug Co
 
 `SECURITY.md` lists what's protected, what runs automatically, and the checklist for every new feature.
 
-**Captcha:** locally, `.env` uses Cloudflare's public test keys, which always pass, so they don't stop any bots. The widget stays hidden unless Cloudflare wants someone to click it. For the real thing, add a free Turnstile widget in the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/turnstile) with your Render hostname, and put its keys in Render's environment settings. With no keys set, the captcha is off.
+**Captcha:** locally, `.env` uses Cloudflare's public test keys, which always pass, so they don't stop any bots. The widget stays hidden unless Cloudflare wants someone to click it. For the real thing, add a free Turnstile widget in the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/turnstile) with your site's hostname, and put its keys in your host's environment settings. With no keys set, the captcha is off.
 
 **Tests:** in VS Code, open the **Testing** panel (the flask icon) and click **Run Tests**. They run against the separate `larphacks_test` database and wipe it each time, so create that once with `createdb` as above.
 
@@ -127,7 +127,8 @@ Your pledge is visible to you and your circle, unless you turn that off. Achieve
 | Path | What's there |
 | --- | --- |
 | `run.py` | Starts the site locally, and is what gunicorn loads on Render |
-| `render.yaml` | Render's setup: the web service and its database |
+| `wsgi.py`, `vercel.json` | What Vercel loads, and its build settings |
+| `render.yaml` | Render's setup, if you ever use it instead: the web service and its database |
 | `app/__init__.py` | App factory and the `flask` commands |
 | `app/models.py` | Tables, the category seed list, and `visible_to()` |
 | `app/auth.py` | Register, log in, email confirmation, password reset, account page |
@@ -145,15 +146,47 @@ Your pledge is visible to you and your circle, unless you turn that off. Achieve
 
 ## Changing things
 
-**Add a category:** add a line to `CATEGORIES` in `app/models.py`, with an icon name from `_icons.html`, then restart with F5, which adds it to the database. On Render, every start does the same.
+**Add a category:** add a line to `CATEGORIES` in `app/models.py`, with an icon name from `_icons.html`, then restart with F5, which adds it to the database. On the live site, every deploy does the same.
 
 **Change the check-in questions:** they're in `app/templates/check_in.html`, and the 1 to 10 scale is at the top of `app/models.py`.
 
 **Add a badge:** add it to `ACHIEVEMENTS` in `app/badges.py`, and its rule to `qualifying_badges()`. If it's earned by something other than a form submitted to `app/views.py`, call `award_badges()` there too.
 
-**Change a table:** there are no migrations yet. `flask init-db` only creates missing tables, so changing an existing one means recreating your local database with `dropdb` and `createdb`, then running `flask init-db` again. On Render, that means deleting and recreating the database, which loses its data.
+**Change a table:** there are no migrations yet. `flask init-db` only creates missing tables, so changing an existing one means recreating your local database with `dropdb` and `createdb`, then running `flask init-db` again. On the live site, that means deleting and recreating the hosted database, which loses its data.
 
-## Deploy on Render
+## Deploy on Vercel
+
+Vercel runs the site and [Neon](https://neon.com) holds the database. Both are free and need no card. Accounts on your computer don't move over, so make the ones you want on the live site.
+
+1. **Push to GitHub** with GitHub Desktop. `.env` and `.env.vercel` stay out of git.
+2. **Make the database.** Sign up at [neon.com](https://neon.com), create a project in **AWS US East 1 (N. Virginia)**, which is next to Vercel's servers, then click **Connect** and copy the connection string.
+3. **Fill in `.env.vercel`.** If you don't have one, copy the block below into a new file with that name. Git ignores it.
+
+   ```
+   DATABASE_URL=the string from Neon
+   SECRET_KEY=a long random string, different from the one in your .env
+   EMAIL_WEBHOOK_URL=copy it from your .env, or no emails are sent
+   TURNSTILE_SITE_KEY=1x00000000000000000000AA
+   TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+   ```
+
+4. **Import the repo.** At [vercel.com/new](https://vercel.com/new), sign in with GitHub and pick the repo. Under **Environment Variables**, paste everything from `.env.vercel` into the first box, which fills in all the rows. If it doesn't, add them one by one. Leave the other settings alone, because `vercel.json` handles them, and click **Deploy**.
+5. **Turn on the real captcha.** Add a free Turnstile widget in the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/turnstile) with the site's hostname, such as `larphacks.vercel.app`. Put its two keys in the project's environment variables on Vercel, then redeploy. Sign up once to check it works. If it doesn't, put the test keys back so sign-ups keep working.
+
+**Before a demo, redeploy:** in the project's **Deployments**, click **⋯** on the top one, then **Redeploy**. Every deploy runs `flask reset-demo`, which adds new tables and categories and replaces the demo accounts with a fresh copy, so their days are current and `maya`'s check-in is open again. Real accounts and their posts stay, but their comments and "I believe you"s on demo posts don't. Demo days go stale between deploys.
+
+Good to know:
+
+- Pushing to `main` deploys by itself. Other branches and pull requests don't, because they'd reset the live database's demo data.
+- If the GitHub repo is private, Vercel's free plan only deploys commits made by the person who owns the Vercel project. Making the repo public lifts that.
+- Vercel refuses uploads over 4.5 MB, so the Write page shrinks bigger photos in the browser first.
+- "Today" is Eastern time, set in `wsgi.py`, because Vercel doesn't allow a `TZ` setting.
+- Neon's free plan sleeps when idle and wakes in under a second.
+- Before real people use the site long term, change `buildCommand` in `vercel.json` to `flask init-db && flask clear-demo`, which removes the demo accounts.
+
+## Deploy on Render instead
+
+This still works as a backup. If you use it, change the hosting line in `app/templates/privacy.html` back to Render.
 
 The tables are final, and Render builds its database from `app/models.py` on the first start. Accounts on your computer don't move over, so make the ones you want on the live site.
 

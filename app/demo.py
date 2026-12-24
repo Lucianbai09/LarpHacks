@@ -516,7 +516,7 @@ def seed():
         return
 
     categories = {category.slug: category for category in db.session.scalars(db.select(Category))}
-    # Hashed once, because this is slow and Render runs it on every start. The password is public anyway.
+    # Hashed once, because this is slow and runs on every deploy. The password is public anyway.
     password_hash = generate_password_hash(PASSWORD)
     users = {
         username: User(

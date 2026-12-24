@@ -1,4 +1,4 @@
-# Cove: handoff (as of 2026-11-01)
+# Cove: handoff (as of 2026-12-24)
 
 For whoever picks this up next, on any device or Claude account. Claude's memory doesn't move between accounts, so everything needed is here. Setup steps are in `README.md`, and security rules are in `SECURITY.md`.
 
@@ -34,7 +34,7 @@ The old weak spots, the plain look and the missing check-in, are fixed. What's l
 
 **Cove** is an addiction tracker where you post your progress and larp as someone who already quit, until it's true. It's inspired by Strava, BeReal and LinkedIn-style posting. The tagline is "Act like you've already quit."
 
-The product is called Cove, while the repo, databases and Render service keep the name LarpHacks.
+The product is called Cove, while the repo, databases and hosting project keep the name LarpHacks.
 
 - Aimed at Gen Z and younger millennials. Eight communities: Scrolling, Vaping, Gaming, Alcohol, Weed, Betting, Energy drinks and Impulse buying (`CATEGORIES` in `app/models.py`). More must stay easy to add.
 - **Tone:** casual and short. The larp theme shows up in a few chosen places only ("Let's larp" on sign-up, "days in character", "I broke character", the pledge). Don't sprinkle it everywhere.
@@ -46,7 +46,7 @@ The product is called Cove, while the repo, databases and Render service keep th
 ## 4. Current state
 
 - **Repo:** github.com/Lucianbai09/LarpHacks, branch `main`.
-- **Not deployed yet.** The tables are final as of 2026-11-01 and `render.yaml` is ready. The steps are under "Deploy on Render" in `README.md`.
+- **Not deployed yet.** The user chose Vercel on 2026-12-24, with a Neon database. The tables are final as of 2026-11-01, and `vercel.json` and `wsgi.py` are ready. The steps are under "Deploy on Vercel" in `README.md`. `render.yaml` still works as a backup.
 - **Git doesn't carry these:**
   - `.env`, with keys `DATABASE_URL`, `TEST_DATABASE_URL`, `SECRET_KEY`, `EMAIL_WEBHOOK_URL`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`. On a new device, copy `.env.example`, then copy `EMAIL_WEBHOOK_URL` over by hand or email won't send. The README explains the rest.
   - The local databases. A new device only gets demo data. The user's real account stays on the original machine.
@@ -77,7 +77,7 @@ The product is called Cove, while the repo, databases and Render service keep th
 | Accounts and protection | Flask-Login, Flask-WTF (CSRF), Flask-Limiter, scrypt password hashes |
 | Photos | Pillow |
 | Front end | Hand-written CSS and a little plain JavaScript. No framework or build step |
-| Hosting (planned) | Render's free plan, with gunicorn and free Postgres, set up by `render.yaml` |
+| Hosting (planned) | Vercel's free plan with a free Neon Postgres, set up by `vercel.json` and `wsgi.py`. Backup: Render, set up by `render.yaml` |
 | Email | A free Google Apps Script that sends from Gmail, 100 a day, because Render's free plan blocks SMTP |
 | Captcha | Cloudflare Turnstile's free plan |
 | Automation | GitHub Actions (`security.yml`: pytest, pip-audit, bandit, gunicorn start) and Dependabot |
@@ -121,7 +121,7 @@ The product is called Cove, while the repo, databases and Render service keep th
 
 **Progress page** (only you): in character x/y, average mood, hardest day, 7-day dots, mood bars, a bar per community, 30-day stats, and a button that starts a weekly report with your numbers filled in.
 
-**Posts:** types are Post, Daily, Weekly, Monthly and Reflection, with up to 5000 characters and an optional photo (JPG, PNG, WebP or GIF, up to 10 MB). Comments go up to 2000 characters. "I believe you" updates instantly with no reload or scroll, and other people see the new count on their next page load.
+**Posts:** types are Post, Daily, Weekly, Monthly and Reflection, with up to 5000 characters and an optional photo (JPG, PNG, WebP or GIF, and anything over 4 MB is shrunk in the browser first). Comments go up to 2000 characters. "I believe you" updates instantly with no reload or scroll, and other people see the new count on their next page load.
 
 **Who can see a post:** Community (anyone, even logged out), My circle, or Only me. Feeds show the latest 50 you're allowed to see.
 
@@ -152,8 +152,8 @@ Don't undo these without asking.
 - **Setup step 3 preselects My circle,** as in the design, and that becomes the starting audience for check-ins and posts. Without setup, check-ins start on Only me and posts on My circle.
 - **Email links never show on the page,** even locally. The user removed this once real email worked.
 - **The Cloudflare widget is hidden** (`data-appearance="interaction-only"`) unless Cloudflare wants a click. This removes the "For testing only" text the test keys show.
-- **Local accounts aren't moved to Render.** The hosted database starts with only the demo accounts, and the user makes theirs on the live site. Local ones were all made the same day and day counts can't be backdated, so nothing is lost.
-- **Render re-seeds the demo data on every start,** including each wake from sleep, so days stay current and `maya`'s check-in is open again. Real accounts stay, but their comments and "I believe you"s on demo posts don't.
+- **Local accounts aren't moved to the live site.** The hosted database starts with only the demo accounts, and the user makes theirs on the live site. Local ones were all made the same day and day counts can't be backdated, so nothing is lost.
+- **Every Vercel deploy re-seeds the demo data,** so redeploy before a demo to make days current and open `maya`'s check-in again. Render does it on every start, including each wake from sleep. Real accounts stay, but their comments and "I believe you"s on demo posts don't.
 
 ## 9. Demo
 
@@ -193,7 +193,7 @@ Follow the "Adding a feature" checklist in `SECURITY.md` for anything new.
 
 ## 11. What's proven and what isn't
 
-**Tests:** 149 pass, and the whole suite takes about 2 minutes. The GitHub checks passed on `6203355`, including starting the site with gunicorn on Linux.
+**Tests:** 152 pass, and the whole suite takes about 2 minutes. The GitHub checks passed on `6203355`, including starting the site with gunicorn on Linux.
 
 **Checked in a real (headless) browser:**
 - "I believe you" not moving the page
@@ -207,7 +207,8 @@ Follow the "Adding a feature" checklist in `SECURITY.md` for anything new.
 **Not proven yet:**
 - Cloudflare with real keys. The test keys let everyone through, so the captcha isn't stopping any bots yet.
 - The setup and pledge forms and the photo picker with a real mouse. The forms have automated tests only.
-- The Render deploy itself. A stand-in with Render's settings passed: the start command on an empty database, every community page, and login behind proxied HTTPS.
+- The Vercel deploy itself. Vercel's own Python builder ran locally: it installed Python 3.14, ran the build command on an empty database and packaged the site, and login worked with Vercel's settings and headers. Still to check live: emails arriving (the request is held open until they're sent), Neon, and "today" in Eastern time.
+- The Render deploy, if it's ever used. A stand-in with Render's settings passed: the start command on an empty database, every community page, and login behind proxied HTTPS.
 - Rate limits behind Render's proxy. On Render they now use `CF-Connecting-IP`, as Render's docs advise, because otherwise everyone looks like the same proxy. Not checked live.
 
 ## 12. What's left
@@ -216,7 +217,8 @@ Follow the "Adding a feature" checklist in `SECURITY.md` for anything new.
 2. Trim the tests to about 50 by shrinking parametrized cases and removing overlap. Keep the login and CSRF route scans, the code scans, the audience checks, the demo wall and seed isolation, reset links working once, and the captcha failing closed.
 3. Build more from the prototype if there's time. Still unbuilt: accountability partner and nudge, suggested people, notifications, saved report frequency, story carousel, larger-text setting. Their CSS was left out of `style.css`, so get `LARP-prototype.html` from the user first.
 4. Rehearse the demo.
-5. Deploy to Render, last:
+5. Deploy to Vercel, following "Deploy on Vercel" in `README.md`. Changing a table after deploying means recreating the Neon database.
+6. Only if Vercel doesn't work out, deploy to Render:
    - Push, then in Render choose New > Blueprint.
    - Paste `EMAIL_WEBHOOK_URL` and the test Turnstile keys from `.env.example`. Once the site's address is known, make a free widget in the Cloudflare dashboard with that hostname and swap in its real keys.
    - Email links use the address Render provides (`RENDER_EXTERNAL_URL`), so there's nothing to set for those.
@@ -231,7 +233,7 @@ Follow the "Adding a feature" checklist in `SECURITY.md` for anything new.
 - No pagination (50-post cap), and no user search beyond exact usernames.
 - Day counts start when you join and can't be backdated.
 - Register reveals taken emails, password login has no captcha, and setting a new password doesn't ask for the old one.
-- Rate limits live in memory, so they reset on restart and only suit one server.
+- Rate limits live in memory, so they reset on restart, and on Vercel each running copy counts separately.
 - Anyone can post as a demo account, because the password is public.
 - Terms and privacy are drafts with no lawyer, which the user is fine with.
 - Flask-Login's `utcnow` deprecation warning on Python 3.14 is harmless.

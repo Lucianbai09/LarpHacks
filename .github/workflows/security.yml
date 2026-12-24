@@ -46,6 +46,15 @@ jobs:
       - name: Unsafe patterns in our code
         run: bandit -r app -q
 
+      - name: Build and start the site the way Vercel does
+        env:
+          VERCEL: "1"
+          VERCEL_PROJECT_PRODUCTION_URL: larphacks.vercel.app
+        run: |
+          flask reset-demo
+          gunicorn wsgi:app --bind 127.0.0.1:8001 --timeout 120 --daemon
+          curl --silent --show-error --fail --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8001/ > /dev/null
+
       - name: Start the site the way Render does
         env:
           RENDER: "true"

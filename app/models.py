@@ -47,7 +47,7 @@ VISIBILITIES = {
 }
 
 # Change this when the Terms or Privacy Policy change.
-TERMS_VERSION = "2026-11-01"
+TERMS_VERSION = "2026-12-24"
 
 
 class User(UserMixin, db.Model):
@@ -172,7 +172,7 @@ class CircleLink(db.Model):
 
 
 class PostPhoto(db.Model):
-    """A post's picture. It lives in the database because Render's free plan has no lasting disk."""
+    """A post's picture. It lives in the database because Vercel and Render's free plan have no lasting disk."""
 
     post_id = db.Column(db.ForeignKey("post.id", ondelete="CASCADE"), primary_key=True)
     # Deferred, so feeds can tell a post has a photo without loading the photo itself.

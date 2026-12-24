@@ -1,10 +1,11 @@
 import html
 import json
+import os
 import re
 import threading
 import urllib.request
 
-from flask import current_app
+from flask import after_this_request, current_app
 
 
 def page_text(page):
@@ -37,6 +38,17 @@ def send_link_email(to, subject, intro, link):
     if webhook_url:
         body = f"{intro}\n\n{link}\n\nIf this wasn't you, you can ignore this email."
         args = (webhook_url, to, subject, body, current_app.logger)
-        threading.Thread(target=deliver, args=args, daemon=True).start()
+        thread = threading.Thread(target=deliver, args=args, daemon=True)
+        thread.start()
+
+        # Vercel can freeze the site once a request ends, so end it only when the email has gone.
+        # By then the visitor already has their page.
+        if "VERCEL" in os.environ:
+
+            @after_this_request
+            def wait_for_email(response):
+                response.call_on_close(thread.join)
+                return response
+
     else:
         current_app.logger.error("Can't send email: EMAIL_WEBHOOK_URL isn't set.")

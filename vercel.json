@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "flask reset-demo",
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ]"
+}

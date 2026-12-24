@@ -24,7 +24,8 @@ def client_ip():
 
 
 # Anything that changes data is limited by default, including routes added later.
-# Memory is fine for one server. Point storage_uri at Redis to run more than one.
+# Memory is fine for one server. Vercel can run several copies under load, and each counts separately, so limits
+# are looser there. Point storage_uri at Redis to share one count.
 limiter = Limiter(
     key_func=client_ip,
     storage_uri="memory://",
@@ -38,25 +39,30 @@ def create_app(config=None):
     load_dotenv(override=True)
 
     app = Flask(__name__)
-    # Render's URLs say plain postgresql://, but psycopg is the driver we install.
+    # Hosted databases' URLs say plain postgresql://, but psycopg is the driver we install.
     app.config["SQLALCHEMY_DATABASE_URI"] = re.sub(
         r"^postgres(ql)?://", "postgresql+psycopg://", os.environ["DATABASE_URL"]
     )
+    # Neon drops idle connections, so check each one before using it. Its pooler also shares connections between
+    # copies of the site, so play it safe and skip prepared statements, which belong to one connection.
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "connect_args": {"prepare_threshold": None}}
     app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["REMEMBER_COOKIE_SAMESITE"] = "Lax"
     app.config["REMEMBER_COOKIE_DURATION"] = timedelta(days=30)
     # Tokens last as long as the session, so a page left open keeps working.
     app.config["WTF_CSRF_TIME_LIMIT"] = None
-    # Room for one 10 MB photo and its form. Flask separately caps the text in a form at 500 KB.
-    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
+    # Room for one 4 MB photo and its form. Flask separately caps the text in a form at 500 KB.
+    app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
     app.config["EMAIL_WEBHOOK_URL"] = os.environ.get("EMAIL_WEBHOOK_URL")
     app.config["TURNSTILE_SITE_KEY"] = os.environ.get("TURNSTILE_SITE_KEY")
     app.config["TURNSTILE_SECRET_KEY"] = os.environ.get("TURNSTILE_SECRET_KEY")
     app.config["APP_URL"] = os.environ.get("RENDER_EXTERNAL_URL", "http://127.0.0.1:5000")
+    if "VERCEL" in os.environ:
+        app.config["APP_URL"] = "https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"]
 
-    # Render sets RENDER and serves over HTTPS behind its own proxy. Local runs are plain HTTP.
-    if "RENDER" in os.environ:
+    # Vercel and Render set these, and serve over HTTPS behind their own proxy. Local runs are plain HTTP.
+    if "VERCEL" in os.environ or "RENDER" in os.environ:
         app.config["SESSION_COOKIE_SECURE"] = True
         app.config["REMEMBER_COOKIE_SECURE"] = True
         app.wsgi_app = ProxyFix(app.wsgi_app)

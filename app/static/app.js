@@ -83,6 +83,25 @@ document.addEventListener("submit", async (event) => {
   }
 });
 
+// Swaps a picked photo for a smaller copy, at the size the server keeps anyway.
+// If the browser can't read the photo, it stays as it is.
+async function shrinkPhoto(input) {
+  try {
+    const photo = await createImageBitmap(input.files[0]);
+    const scale = Math.min(1, 1280 / Math.max(photo.width, photo.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(photo.width * scale);
+    canvas.height = Math.ceil(photo.height * scale);
+    canvas.getContext("2d").drawImage(photo, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+    const picked = new DataTransfer();
+    picked.items.add(new File([blob], "photo.jpg", { type: "image/jpeg" }));
+    input.files = picked.files;
+  } catch (error) {
+    console.warn("Couldn't shrink the photo:", error);
+  }
+}
+
 // A photo picked on the Write page shows a preview, and can be removed before posting.
 const photoInput = document.querySelector("[data-photo-input]");
 if (photoInput) {
@@ -93,10 +112,17 @@ if (photoInput) {
     preview.hidden = true;
     image.removeAttribute("src");
   };
-  photoInput.addEventListener("change", () => {
-    const file = photoInput.files[0];
+  photoInput.addEventListener("change", async () => {
     const maxMb = Number(photoInput.dataset.maxMb);
-    if (file && file.size > maxMb * 1024 * 1024) {
+    const tooBig = () => photoInput.files[0]?.size > maxMb * 1024 * 1024;
+    if (tooBig()) {
+      const postButton = photoInput.form.querySelector(".btn-primary");
+      postButton.disabled = true;
+      await shrinkPhoto(photoInput);
+      postButton.disabled = false;
+    }
+    const file = photoInput.files[0];
+    if (tooBig()) {
       window.alert(`Photos can be up to ${maxMb} MB. Please pick a smaller one.`);
       clearPhoto();
     } else if (file) {

@@ -17,7 +17,7 @@
 | Revealing who has an account | Forgot password responds the same way for every email, and emails never mention what someone is quitting. | `app/auth.py`, `app/mail.py` |
 | Public demo passwords | Demo accounts can't join real circles or write on real people's posts, and can't be changed or deleted. | `is_demo`, `app/views.py` |
 | Clickjacking, HTTPS downgrades | `X-Frame-Options`, `frame-ancestors` and HSTS headers. | `app/security.py` |
-| Oversized requests, DDoS | An 11 MB request limit, length limits on posts, and a stricter rate limit on writing posts. Render puts Cloudflare's DDoS protection in front of every site. | `app/__init__.py` |
+| Oversized requests, DDoS | A 5 MB request limit (Vercel's own is 4.5 MB), length limits on posts, and a stricter rate limit on writing posts. Vercel puts DDoS protection in front of every site. | `app/__init__.py` |
 
 ## Adding a feature
 
@@ -37,7 +37,7 @@ Go through this for every new feature:
 
 Once this is on GitHub, nobody has to remember these:
 
-- **On every push and every Monday:** `.github/workflows/security.yml` runs all the tests, checks dependencies for known vulnerabilities with `pip-audit`, scans the code with `bandit`, and starts the site with gunicorn as Render does. GitHub emails you if any of it fails.
+- **On every push and every Monday:** `.github/workflows/security.yml` runs all the tests, checks dependencies for known vulnerabilities with `pip-audit`, scans the code with `bandit`, and starts the site with Vercel's settings and with Render's. GitHub emails you if any of it fails.
 - **Every week:** Dependabot opens a pull request for each outdated dependency, and the checks above run on it.
 - **On every run:** `tests/test_security.py` scans the whole app, so a new route without login or CSRF protection, or any raw SQL, fails the checks.
 
@@ -50,6 +50,6 @@ These are fine for a hackathon demo, and worth fixing before real people rely on
 - **Email confirmation doesn't block anything.** Unconfirmed accounts work normally and just don't get the checkmark, so the captcha and rate limits are what stop bots.
 - **Register reveals taken emails,** because it says when an email already has an account.
 - **Password login has no captcha,** only rate limits, so a demo can't get stuck on it.
-- **Rate limit counts live in memory.** They reset when the site restarts and only work with one server.
+- **Rate limit counts live in memory.** They reset when the site restarts. Vercel can run several copies of the site and restarts them often, and each copy counts separately, so the limits are looser there. A shared Redis would fix it.
 - **There's no two-factor login, moderation tooling or database backups.**
 - **The terms and privacy pages** are drafts written without a lawyer.

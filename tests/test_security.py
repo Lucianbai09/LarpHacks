@@ -5,6 +5,7 @@ import json
 import logging
 import re
 import threading
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -12,7 +13,7 @@ import pytest
 from PIL import Image
 
 from app import client_ip, create_app, limiter
-from app.mail import deliver, page_text
+from app.mail import deliver, page_text, send_link_email
 from app.models import Comment, Post, User
 from helpers import PASSWORD
 
@@ -224,7 +225,7 @@ def test_faked_host_header_cannot_change_email_links(app, make_user, outbox):
 def test_oversized_requests_are_refused(make_user):
     browser = make_user("alice")
     token = browser.token("/")
-    response = browser.c.post("/write", data={"csrf_token": token, "body": "x" * (11 * 1024 * 1024 + 1)})
+    response = browser.c.post("/write", data={"csrf_token": token, "body": "x" * (5 * 1024 * 1024 + 1)})
     assert response.status_code == 413
 
 
@@ -440,7 +441,28 @@ def test_page_text_strips_scripts_styles_and_tags():
     assert page_text("<style>a{}</style><script>x()</script><p>Hello &amp; bye</p>") == "Hello & bye"
 
 
-# ---- Running on Render
+# ---- Running on Vercel and Render
+
+
+def test_vercel_settings(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "larphacks.vercel.app")
+    app = create_app({"SQLALCHEMY_DATABASE_URI": "postgresql+psycopg://x@localhost/x_test"})
+    assert app.config["SESSION_COOKIE_SECURE"] is True and app.config["REMEMBER_COOKIE_SECURE"] is True
+    assert app.config["APP_URL"] == "https://larphacks.vercel.app"
+
+
+def test_vercel_requests_stay_open_until_the_email_is_sent(app, monkeypatch):
+    sent = []
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setitem(app.config, "EMAIL_WEBHOOK_URL", "https://script.test/exec")
+    monkeypatch.setattr("app.mail.deliver", lambda *args: (time.sleep(0.3), sent.append(args[1])))
+    with app.test_request_context():
+        send_link_email("alice@mail.test", "Hi", "Click:", "https://larphacks.test/x")
+        response = app.process_response(app.make_response("page"))
+        assert not sent, "the page shouldn't wait for the email"
+        response.close()
+    assert sent == ["alice@mail.test"]
 
 
 def test_render_settings(monkeypatch, visitor):

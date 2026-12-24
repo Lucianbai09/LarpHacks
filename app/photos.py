@@ -2,7 +2,8 @@ from io import BytesIO
 
 from PIL import Image, ImageOps
 
-MAX_PHOTO_MB = 10
+# Vercel refuses requests over 4.5 MB. The Write page shrinks bigger photos before sending them.
+MAX_PHOTO_MB = 4
 MAX_PHOTO_SIDE = 1280
 
 # Refuses images that would fill the server's memory once decoded. Pillow raises an error at twice this.

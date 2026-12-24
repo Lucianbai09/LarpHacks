@@ -159,7 +159,7 @@ Your pledge is visible to you and your circle, unless you turn that off. Achieve
 Vercel runs the site and [Neon](https://neon.com) holds the database. Both are free and need no card. Accounts on your computer don't move over, so make the ones you want on the live site.
 
 1. **Push to GitHub** with GitHub Desktop. `.env` and `.env.vercel` stay out of git.
-2. **Make the database.** Sign up at [neon.com](https://neon.com), create a project in **AWS US East 1 (N. Virginia)**, which is next to Vercel's servers, then click **Connect** and copy the connection string.
+2. **Make the database.** Sign up at [neon.com](https://neon.com), create a project in **AWS US East 1 (N. Virginia)**, which is next to Vercel's servers, then click **Connect** and copy the connection string. If Neon says to use its Vercel integration instead, open [vercel.com/marketplace/neon](https://vercel.com/marketplace/neon), click **Install**, pick the same region and the free plan, turn **Auth** off, and **Skip** connecting a project. Then click **Open in Neon** on the database's page, and copy the string from **Connect** there.
 3. **Fill in `.env.vercel`.** If you don't have one, copy the block below into a new file with that name. Git ignores it.
 
    ```
